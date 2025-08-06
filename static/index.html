@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🔥 Stylowy Chat WebSocket z JWT 🔥</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap');
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Roboto', Arial, sans-serif;
+      min-height: 100vh;
+      min-width: 100vw;
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      position: relative;
+      overflow-x: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    /* Ogień po bokach */
+    .fire {
+      position: fixed;
+      top: 0;
+      width: 80px;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      animation: flicker-fire 1.9s infinite alternate;
+    }
+    .fire.left {
+      left: 0;
+      background: linear-gradient(90deg, #ff9800 0%, #ffd966 70%, rgba(255,255,255,0) 100%);
+      box-shadow: 12px 0 100px 10px #ffa50077;
+    }
+    .fire.right {
+      right: 0;
+      background: linear-gradient(270deg, #ff9800 0%, #ffd966 70%, rgba(255,255,255,0) 100%);
+      box-shadow: -12px 0 100px 10px #ffa50077;
+    }
+    @keyframes flicker-fire {
+      from { opacity: .92; filter: blur(2px);}
+      40% { opacity: 1; filter: blur(0);}
+      70% { opacity: .82; filter: blur(4px);}
+      to { opacity: .99; filter: blur(1.5px);}
+    }
+
+    #app {
+      display: flex;
+      position: relative;
+      z-index: 1;
+      width: 92vw;
+      max-width: 1100px;
+      min-height: 65vh;
+      background-color: #fff;
+      border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(70,30,30,0.2), 0 0 0 4px #fd9933aa;
+      overflow: hidden;
+      border: 2px solid #c2b8e3;
+    }
+
+    #sidebar {
+      width: 290px;
+      background: #f4f4f9;
+      padding: 28px 14px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      border-right: 2px solid #e1e1ee;
+      box-shadow: 3px 0 7px -4px #7752c7, 1px 0 0 #fff6;
+      align-items: stretch;
+    }
+
+    h2 {
+      font-weight: 700;
+      color: #5a47ab;
+      border-bottom: 3px solid #5a47ab50;
+      padding-bottom: 4px;
+      margin-bottom: 16px;
+      font-size: 1.32rem;
+      letter-spacing: .5px;
+      margin-top: 0;
+      user-select: none;
+    }
+    label {
+      font-weight: 500;
+      font-size: 15px;
+      color: #555;
+      margin-bottom: 3px;
+      user-select: none;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 12px; /* Zmienione na większe zaokrąglenie */
+      border: 1.8px solid #bbbadd;
+      font-size: 14.5px;
+      margin-bottom: 7px;
+      margin-top: 2px;
+      transition: border-color 0.2s;
+      background: #fcfbff;
+    }
+    input[type="text"]:focus,
+    input[type="password"]:focus {
+      border-color: #5a47ab;
+      outline: none;
+      box-shadow: 0 0 7px #7d70f2aa;
+    }
+    button {
+      padding: 10px 0;
+      background: linear-gradient(90deg, #885ee9 20%, #ffd966 100%);
+      border: none;
+      color: #fff;
+      font-weight: 700;
+      border-radius: 10px;
+      font-size: 16px;
+      margin-top: 4px;
+      margin-bottom: 0;
+      cursor: pointer;
+      box-shadow: 0 2px 14px 0 #ff980050;
+      transition: background 0.22s, box-shadow 0.22s, transform 0.14s;
+      user-select: none;
+      min-width: 90px;
+    }
+    button:hover, #send-button:hover {
+      background: linear-gradient(90deg, #fffde2 0%, #ef6406 90%);
+      color: #442313;
+      box-shadow: 0 7px 24px 0 #ff980088, 0 0 8px #ffd966;
+      transform: translateY(-2px) scale(1.04);
+    }
+    #send-button {
+      margin-right: 6px;
+      margin-bottom: 2px;
+    }
+    .status {
+      min-height: 22px;
+      color: #e06b04;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 4px;
+      margin-bottom: 12px;
+      user-select: none;
+    }
+    #chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #fcfcff;
+      padding: 18px 15px 8px 15px;
+      z-index: 1;
+    }
+    #chat-header {
+      color: #5a47ab;
+      margin-top: 0;
+      margin-bottom: 12px;
+      font-size: 1.32rem;
+      font-weight: 700;
+      user-select: none;
+    }
+    #chat-messages {
+      flex: 1;
+      border: 2.2px solid #885ee950;
+      border-radius: 14px;
+      padding: 16px 14px;
+      overflow-y: auto;
+      background: linear-gradient(135deg, #fcf8ff 80%, #ffe4c7 100%);
+      margin-bottom: 16px;
+      min-height: 270px;
+      max-height: 390px;
+      font-size: 15px;
+      user-select: text;
+    }
+    .message {
+      margin-bottom: 14px;
+      max-width: 75%;
+      word-wrap: break-word;
+      padding: 9px 18px;
+      border-radius: 17px;
+      box-shadow: 0 2px 8px rgba(232,124,38,0.09);
+      font-size: 15px;
+      line-height: 1.25;
+      color: #2e2e2e;
+      user-select: text;
+      background: #ffe9ca;
+      border-left: 4px solid #ef6406;
+      margin-right: auto;
+    }
+    .message.user {
+      background: #ffd966;
+      color: #693c13;
+      margin-left: auto;
+      margin-right: 0;
+      border-left: 4px solid #ff9800;
+      box-shadow: 0 2px 14px rgba(255,206,36,0.12);
+    }
+    .message.system {
+      box-shadow: none;
+      color: #8b7de3;
+      background: transparent;
+      text-align: center;
+      font-style: italic;
+      font-weight: 500;
+      border-left: none;
+    }
+    #message-input-container {
+      display: flex;
+      gap: 9px;
+      align-items: stretch;
+      margin-bottom: 6px;
+    }
+    #message-input {
+      flex: 1;
+      border-radius: 12px; /* Dopasowane do inputów logowania */
+      border: 1.7px solid #885ee9;
+      padding: 11px 18px;
+      font-size: 16px;
+      background: #fff8ef;
+      transition: box-shadow 0.19s;
+    }
+    #message-input:focus {
+      outline: none;
+      box-shadow: 0 0 8px #ff9800bb;
+    }
+    #send-button {
+      background: linear-gradient(90deg, #ff9800 33%, #ffea92 100%);
+      color: #542610;
+      min-width: 86px;
+      font-size: 16px;
+      border-radius: 10px; /* Zaokrąglenie przycisku */
+      font-weight: 600;
+      border: none;
+      box-shadow: 0 1px 7px 0 #fdc26e6c;
+      cursor: pointer;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    #send-button:hover {
+      background: linear-gradient(90deg, #fffde2 0%, #ef6406 77%);
+      color: #331101;
+      box-shadow: 0 1px 10px 0 #ff980077;
+    }
+
+    #chat-messages::-webkit-scrollbar {
+      width: 9px;
+    }
+    #chat-messages::-webkit-scrollbar-thumb {
+      background: #5a47ab91;
+      border-radius: 7px;
+    }
+    #chat-messages::-webkit-scrollbar-track {
+      background: #fff5e6;
+      border-radius: 10px;
+    }
+
+    @media (max-width: 820px) {
+      #app { flex-direction: column; width: 98vw; min-height: 99vh;}
+      #sidebar { width: auto; border-right: none; border-bottom: 2px solid #e1e1ee;}
+      #chat-container {padding: 18px;}
+    }
+    @media (max-width: 550px) {
+      #app {max-width: none; min-width: 0; border-radius: 0;}
+      #sidebar {padding: 10px;}
+      #chat-messages {padding: 7px;}
+      #chat-container {padding: 4px;}
+    }
+  </style>
+</head>
+<body>
+  <div class="fire left"></div>
+  <div class="fire right"></div>
+
+  <div id="app">
+    <aside id="sidebar">
+      <section>
+        <h2>Rejestracja</h2>
+        <label for="regUsername">Nazwa użytkownika</label>
+        <input id="regUsername" type="text" autocomplete="username" />
+        <label for="regPassword">Hasło</label>
+        <input id="regPassword" type="password" autocomplete="new-password" />
+        <button type="button" onclick="register()">Zarejestruj</button>
+        <p id="regStatus" class="status" aria-live="polite"></p>
+      </section>
+
+      <section>
+        <h2>Logowanie</h2>
+        <label for="loginUsername">Nazwa użytkownika</label>
+        <input id="loginUsername" type="text" autocomplete="username" />
+        <label for="loginPassword">Hasło</label>
+        <input id="loginPassword" type="password" autocomplete="current-password" />
+        <button type="button" onclick="login()">Zaloguj</button>
+        <p id="loginStatus" class="status" aria-live="polite"></p>
+      </section>
+    </aside>
+
+    <section id="chat-container">
+      <div style="display:flex;align-items:baseline;gap:12px;">
+        <h2 id="chat-header" style="margin-top:0;">Czat</h2>
+        <span id="chat-status" class="status"></span>
+      </div>
+      <div id="chat-messages"></div>
+      <form id="chat-form" onsubmit="event.preventDefault(); sendMessage();">
+        <div id="message-input-container">
+          <input id="message-input" type="text" autocomplete="off" placeholder="Napisz wiadomość..." required />
+          <button id="send-button" type="submit">Wyślij</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    let jwtToken = null;
+    let ws = null;
+    let currentUser = null;
+
+    function register() {
+      const username = document.getElementById('regUsername').value.trim();
+      const password = document.getElementById('regPassword').value.trim();
+      if (!username || !password) {
+        setStatus('regStatus', 'Wypełnij oba pola!');
+        return;
+      }
+      fetch('/register', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, password})
+      }).then(res => {
+        if (res.ok) return res.json();
+        throw new Error('Błąd rejestracji');
+      })
+      .then(() => {
+        setStatus('regStatus', 'Zarejestrowano! Możesz się zalogować.');
+        clearInputs('regUsername','regPassword');
+      }).catch(() => {
+        setStatus('regStatus', 'Błąd rejestracji, użytkownik już istnieje?');
+      });
+    }
+
+    function login() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      if (!username || !password) {
+        setStatus('loginStatus', 'Wypełnij oba pola!');
+        return;
+      }
+      fetch('/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, password})
+      }).then(res => {
+        if (res.ok) return res.json();
+        throw new Error('Błąd logowania');
+      })
+      .then(data => {
+        jwtToken = data.access_token;
+        currentUser = username;
+        setStatus('loginStatus', 'Zalogowano!');
+        setStatus('chat-status', 'Połączony jako: ' + username);
+        connectWebSocket();
+        clearInputs('loginUsername','loginPassword');
+      }).catch(() => {
+        setStatus('loginStatus', 'Błędny login lub hasło');
+      });
+    }
+
+    function connectWebSocket() {
+      if (!jwtToken) return;
+      ws = new WebSocket(`ws://${window.location.host}/ws/chat?token=${jwtToken}`);
+
+      ws.onopen = () => {
+        appendMessage('Połączono z czatem', 'system');
+      };
+
+      ws.onmessage = (event) => {
+        const [sender, ...msgParts] = event.data.split(':');
+        const messageText = msgParts.join(':').trim();
+        let messageType = (sender.trim() === currentUser) ? 'user' : 'other';
+        if(sender==='Połączono z czatem' || sender==='Rozłączono z czatem'){
+          messageType = 'system';
+        }
+        appendMessage(event.data, messageType);
+      };
+
+      ws.onclose = () => {
+        appendMessage('Rozłączono z czatem', 'system');
+        setStatus('chat-status', '');
+      };
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('message-input');
+      const message = input.value.trim();
+      if (!message || !ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(message);
+      input.value = '';
+    }
+
+    function appendMessage(msg, type='other') {
+      const chat = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.classList.add('message');
+      if(type === 'user') div.classList.add('user');
+      if(type === 'system') div.classList.add('system');
+      div.textContent = msg;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function setStatus(elementId, text) {
+      const el = document.getElementById(elementId);
+      if(el) el.textContent = text;
+    }
+
+    function clearInputs(...ids) {
+      ids.forEach(id => {
+        const inp = document.getElementById(id);
+        if(inp) inp.value = '';
+      });
+    }
+  </script>
+</body>
+</html>
